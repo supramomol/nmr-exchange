@@ -206,7 +206,7 @@ input[type=range]::-moz-range-thumb{
   Its scale moves with <i>K</i> so that the middle of the slider is always coalescence; faded values are faster than diffusion (about 10<sup>10</sup> M<sup>−1</sup> s<sup>−1</sup>).
   Δ<i>G</i><sup>‡</sup> is its free energy of activation from the Eyring equation, and Δ<i>G</i>° = −<i>RT</i> ln <i>K</i>, both at 25 °C (1 M standard state).
   Spectra are simulated at 500 MHz, one singlet per species, 3 Hz linewidth.
-  Colour follows position: a signal sitting between its free and bound shifts is an average of the two.</p>
+  The dot above a signal tells whose it is, blue for H and red for G; the colour of the line follows its position, from free (blue or red) to bound (violet).</p>
 </main>
 
 <script>
@@ -289,10 +289,10 @@ function draw(){
 
   // guides at the four limiting shifts
   var marks = [
-    { d:S.dHf, c:col.h,  main:'H', sub:'free',  y:14 },
-    { d:S.dHb, c:col.hg, main:'H', sub:'bound', y:14 },
-    { d:S.dGf, c:col.g,  main:'G', sub:'free',  y:31 },
-    { d:S.dGb, c:col.hg, main:'G', sub:'bound', y:31 }
+    { d:S.dHf, c:col.h,  cm:col.h, main:'H', sub:'free',  y:14 },
+    { d:S.dHb, c:col.hg, cm:col.h, main:'H', sub:'bound', y:14 },
+    { d:S.dGf, c:col.g,  cm:col.g, main:'G', sub:'free',  y:31 },
+    { d:S.dGb, c:col.hg, cm:col.g, main:'G', sub:'bound', y:31 }
   ];
   ctx.lineWidth = 1;
   ctx.setLineDash([3, 4]);
@@ -360,7 +360,19 @@ function draw(){
   var tH = S.titrant === 'H';
   var cA = (tH ? S.c0G : S.c0H) * 1e-3;                       // analyte, M
   var ref = Math.max(1, eqs[n - 1]) * cA * 1e3 / R2;          // tallest sharp line possible
-  var scale = 0.86 * rowH * ZOOMS[S.zoom] / ref;
+  var scale = 0.76 * rowH * ZOOMS[S.zoom] / ref;              // leaves room for the dot above the tallest line
+
+  // tops of the signals in one trace (at most two for a two-site exchange)
+  function tops(tr){
+    var out = [], j, y;
+    for (j = 1; j < nCols - 1; j++){
+      if (tr[j] > tr[j - 1] && tr[j] >= tr[j + 1]){
+        y = tr[j] * scale;
+        if (y >= 1.2) out.push({ x: padL + (j + 0.5) * px, y: y });
+      }
+    }
+    return out;
+  }
 
   ctx.font = '500 11px ' + font; ctx.textBaseline = 'alphabetic';
   eqs.forEach(function(e, i){
@@ -370,8 +382,26 @@ function draw(){
     ctx.strokeStyle = col.muted; ctx.globalAlpha = 0.55; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(padL, Math.round(base) + 0.5); ctx.lineTo(padL + plotW, Math.round(base) + 0.5); ctx.stroke();
     ctx.globalAlpha = 1;
-    if (H0 > 0) paint(trace(H0 * 1e3, HG / H0, kon * Gf, koff, S.dHf, S.dHb), base, scale, col.h, S.dHf, S.dHb);
-    if (G0 > 0) paint(trace(G0 * 1e3, HG / G0, kon * Hf, koff, S.dGf, S.dGb), base, scale, col.g, S.dGf, S.dGb);
+    var dots = [], tr;
+    if (H0 > 0){
+      tr = trace(H0 * 1e3, HG / H0, kon * Gf, koff, S.dHf, S.dHb);
+      paint(tr, base, scale, col.h, S.dHf, S.dHb);
+      tops(tr).forEach(function(p){ p.c = col.h; dots.push(p); });
+    }
+    if (G0 > 0){
+      tr = trace(G0 * 1e3, HG / G0, kon * Hf, koff, S.dGf, S.dGb);
+      paint(tr, base, scale, col.g, S.dGf, S.dGb);
+      tops(tr).forEach(function(p){ p.c = col.g; dots.push(p); });
+    }
+    // a dot above each signal says whose it is: blue for H, red for G
+    dots.forEach(function(d, n){
+      var cy = Math.max(base - d.y - 5.5, base - rowH + 4), m;
+      for (m = 0; m < n; m++) if (Math.abs(dots[m].x - d.x) < 6 && Math.abs(dots[m].cy - cy) < 6) cy = dots[m].cy - 6.5;
+      d.cy = cy;
+      ctx.beginPath(); ctx.arc(d.x, cy, 2.7, 0, TAU);
+      ctx.fillStyle = d.c; ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = col.card; ctx.stroke();
+    });
     ctx.fillStyle = col.muted; ctx.textAlign = 'right';
     ctx.fillText(trim(e), padL - 7, base + 4);
   });
@@ -383,9 +413,10 @@ function draw(){
     var x = X(m.d) - (m.sub ? w1 / 2 : (w1 + w2) / 2);
     x = Math.max(padL - 4, Math.min(W - 2 - w1 - w2, x));
     ctx.textAlign = 'left'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = col.card; ctx.lineWidth = 4; ctx.fillStyle = m.c;
+    ctx.strokeStyle = col.card; ctx.lineWidth = 4; ctx.fillStyle = m.cm;   // letter in the colour of its molecule
     ctx.font = '700 14px ' + font; ctx.strokeText(m.main, x, m.y); ctx.fillText(m.main, x, m.y);
     if (m.sub){
+      ctx.fillStyle = m.c;                                                   // free / bound in the colour of the state
       ctx.font = '600 10px ' + font;
       ctx.strokeText(m.sub, x + w1 + 1.5, m.y + 3); ctx.fillText(m.sub, x + w1 + 1.5, m.y + 3);
     }
