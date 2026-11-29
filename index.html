@@ -55,19 +55,23 @@ input[type=number]:focus-visible, button:focus-visible, input[type=range]:focus-
   outline:2px solid var(--hg); outline-offset:2px;
 }
 
+.setup{display:flex; align-items:stretch; gap:8px}
+.setup table{flex:0 0 64%; width:64%}
+.profile{flex:1 1 0; min-width:0; position:relative}
+.profile canvas{position:absolute; left:0; top:0; width:100%; height:100%}
 table{width:100%; border-collapse:collapse; table-layout:fixed}
-th,td{padding:4px; text-align:center}
-col.sp{width:2.4em}
-tbody th{font-size:1.35rem; font-weight:700}
-thead th, tr.sub th{font-size:.76rem; font-weight:600; color:var(--muted); line-height:1.2; padding-bottom:3px; white-space:nowrap}
-thead th span, tr.sub th span{font-weight:400}
-tbody.sys tr:last-child > *{padding-bottom:9px}
-tr.sub th{padding-top:8px; border-top:1px solid var(--line)}
+th,td{padding:3px 2px; text-align:center}
+col.sp{width:1.6em}
+tbody th{font-size:1.25rem; font-weight:700}
+thead th, tr.sub th{font-size:.74rem; font-weight:600; color:var(--muted); line-height:1.15; padding-bottom:3px}
+thead th span, tr.sub th span{font-weight:400; display:inline-block}
+tbody.sys tr:last-child > *{padding-bottom:7px}
+tr.sub th{padding-top:6px; border-top:1px solid var(--line)}
 td .seg{display:flex}
 td .seg button{flex:1; min-width:0}
 .tag{
-  display:block; padding:5px 2px; border:1px dashed var(--line); border-radius:9px;
-  font-size:.9rem; font-style:italic; color:var(--muted);
+  display:block; padding:5px 0; border:1px dashed var(--line); border-radius:9px;
+  font-size:.8rem; line-height:22px; font-style:italic; color:var(--muted);
 }
 .seg{display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden}
 .seg button{
@@ -101,7 +105,6 @@ canvas{display:block; width:100%; touch-action:pan-y}
 .ticklabels{position:relative; height:1.2rem; margin:0 15px; font-size:.78rem; color:var(--muted); font-variant-numeric:tabular-nums}
 .ticklabels span{position:absolute; top:0; transform:translateX(-50%); white-space:nowrap; line-height:1.2rem}
 .ticklabels sup{font-size:.75em; line-height:0}
-.ticklabels span.off{opacity:.45}
 .slider{position:relative}
 .ticks{position:absolute; top:0; bottom:0; left:15px; right:15px; pointer-events:none}
 .ticks i{position:absolute; width:1px; height:13px; margin-left:-.5px; background:var(--muted); opacity:.65}
@@ -109,12 +112,13 @@ canvas{display:block; width:100%; touch-action:pan-y}
 .ticks i.b{bottom:1px}
 .slider input[type=range]{position:relative; display:block; height:36px}
 input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:40px; margin:0; background:transparent; cursor:pointer}
-input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:var(--line)}
+input[type=range]::-webkit-slider-runnable-track{height:6px; background:transparent}
 input[type=range]::-webkit-slider-thumb{
   -webkit-appearance:none; appearance:none; box-sizing:border-box; width:30px; height:30px; margin-top:-12px; border-radius:50%;
   background:var(--fg); border:3px solid var(--card); box-shadow:0 0 0 1px var(--line);
 }
-input[type=range]::-moz-range-track{height:6px; border-radius:3px; background:var(--line)}
+input[type=range]::-moz-range-track{height:6px; background:transparent}
+.track{position:absolute; left:0; right:0; top:50%; height:6px; margin-top:-3px; border-radius:3px; background:var(--line); pointer-events:none}
 input[type=range]::-moz-range-thumb{
   box-sizing:border-box; width:30px; height:30px; border-radius:50%;
   background:var(--fg); border:3px solid var(--card); box-shadow:0 0 0 1px var(--line);
@@ -132,7 +136,7 @@ input[type=range]::-moz-range-thumb{
     <label class="mhz" for="mhz"><input type="number" id="mhz" inputmode="decimal" step="100" value="600" aria-label="Spectrometer frequency in MHz"> MHz</label>
   </header>
 
-  <section class="card" aria-label="Host and guest">
+  <section class="card setup" aria-label="Host and guest">
     <table>
       <colgroup><col class="sp"><col><col><col></colgroup>
       <thead>
@@ -165,6 +169,7 @@ input[type=range]::-moz-range-thumb{
         </tr>
       </tbody>
     </table>
+    <div class="profile" id="epw"><canvas id="ep" role="img" aria-label="Energy profile of H + G to HG, with the activation free energy and the free energy of binding"></canvas></div>
   </section>
 
   <section class="card" aria-label="Spectra">
@@ -183,6 +188,7 @@ input[type=range]::-moz-range-thumb{
         <div>
           <div class="ticklabels" aria-hidden="true"></div>
           <div class="slider">
+            <div class="track"></div>
             <div class="ticks" aria-hidden="true"></div>
             <input type="range" id="rate" min="0" max="1" step="0.005" value="0" aria-label="Forward rate constant k, from slow to fast exchange">
           </div>
@@ -198,6 +204,7 @@ input[type=range]::-moz-range-thumb{
         <div>
           <div class="ticklabels" aria-hidden="true"></div>
           <div class="slider">
+            <div class="track"></div>
             <div class="ticks" aria-hidden="true"></div>
             <input type="range" id="logK" min="1" max="8" step="0.1" value="4" aria-label="Binding constant K, logarithmic scale">
           </div>
@@ -211,7 +218,7 @@ input[type=range]::-moz-range-thumb{
   <details class="notes">
     <summary>Notes</summary>
     <p><i>k</i> is the rate constant of the forward reaction, H + G → HG; the reverse rate constant is <i>k</i> / <i>K</i>.
-  Its scale moves with <i>K</i> so that the middle of the slider is always coalescence; faded values are faster than diffusion (about 10<sup>10</sup> M<sup>−1</sup> s<sup>−1</sup>).
+  Its scale moves with <i>K</i> so that the middle of the slider is always coalescence, and the slider stops where Δ<i>G</i><sup>‡</sup> would fall below zero.
   Δ<i>G</i><sup>‡</sup> is its free energy of activation from the Eyring equation, and Δ<i>G</i>° = −<i>RT</i> ln <i>K</i>, both at 25 °C (1 M standard state).
   Each species gives one singlet with a 3 Hz linewidth.
   In slow exchange the signals of the bound species are green, and the dot above each tells whose it is, blue for H and red for G. Once free and bound average into one signal, it keeps the colour of its molecule.</p>
@@ -293,8 +300,67 @@ function merged(kex, dppm){
 var raf = 0;
 function schedule(){ if (!raf) raf = requestAnimationFrame(draw); }
 
+// Energy profile H + G -> [TS] -> HG, to scale: the barrier follows the rate slider (ΔG‡) and
+// the depth of the HG well follows the binding slider (ΔG°). Reference: H + G at zero.
+var ep = $('ep'), epw = $('epw'), ectx = ep.getContext('2d');
+function drawProfile(){
+  var W = epw.clientWidth, H = epw.clientHeight;
+  if (W < 40 || H < 60) return;
+  var dpr = Math.min(window.devicePixelRatio || 1, 3), c = ectx;
+  var cwid = Math.round(W * dpr), chei = Math.round(H * dpr);
+  if (ep.width !== cwid || ep.height !== chei){ ep.width = cwid; ep.height = chei; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  var col = { h:css('--h'), g:css('--g'), hg:css('--hg'), fg:css('--fg'), muted:css('--muted') };
+  var font = css('--font') || 'sans-serif';
+  var gAct = Math.max(0, eyring(Math.pow(10, S.logk))), g0 = dG0(S.logK);
+  var GMAX = 17, GMIN = -11.5, padT = 17, padB = 30;
+  var sc = (H - padT - padB) / (GMAX - GMIN);
+  function Y(g){ return padT + (GMAX - Math.max(GMIN, Math.min(GMAX, g))) * sc; }
+  var y0 = Y(0), yT = Y(gAct), yP = Y(g0);
+  var xA = 3, xB = W * 0.27, xT = W * 0.5, xC = W * 0.73, xD = W - 3, d = (xT - xB) * 0.55, xP = (xC + xD) / 2;
+
+  // zero line
+  c.lineWidth = 1; c.strokeStyle = col.muted; c.globalAlpha = 0.6; c.setLineDash([3, 3]);
+  c.beginPath(); c.moveTo(xB, Math.round(y0) + 0.5); c.lineTo(xD, Math.round(y0) + 0.5); c.stroke();
+  c.setLineDash([]); c.globalAlpha = 1;
+
+  // the profile itself
+  c.lineWidth = 2; c.strokeStyle = col.fg; c.lineJoin = 'round'; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(xA, y0); c.lineTo(xB, y0);
+  c.bezierCurveTo(xB + d, y0, xT - d, yT, xT, yT);
+  c.bezierCurveTo(xT + d, yT, xC - d, yP, xC, yP);
+  c.lineTo(xD, yP); c.stroke();
+
+  // the two free energies, as arrows from the zero line
+  function arrow(x, ya, yb){
+    var len = Math.abs(yb - ya), s = yb < ya ? -1 : 1, hd = Math.min(5, len / 2);
+    c.beginPath(); c.moveTo(x, ya); c.lineTo(x, yb - s * 1); c.stroke();
+    if (len > 4){ c.beginPath(); c.moveTo(x - hd * 0.7, yb - s * (hd + 1)); c.lineTo(x, yb - s * 1); c.lineTo(x + hd * 0.7, yb - s * (hd + 1)); c.stroke(); }
+  }
+  c.lineWidth = 1.5; c.strokeStyle = col.fg;
+  arrow(xT, y0, yT);
+  arrow(xP, y0, yP);
+
+  c.textBaseline = 'alphabetic'; c.fillStyle = col.fg;
+  c.font = '700 11px ' + font; c.textAlign = 'center';
+  var lab = 'ΔG‡ ' + signed(gAct), half = c.measureText(lab).width / 2;
+  c.fillText(lab, Math.max(half + 1, Math.min(W - half - 1, xT)), yT - 6);
+  c.textAlign = 'right';
+  c.fillText('ΔG° ' + signed(g0), W - 1, yP + 26);
+
+  // species
+  c.font = '700 12px ' + font; c.textAlign = 'left';
+  var x = xA, w;
+  c.fillStyle = col.h; c.fillText('H', x, y0 + 13); x += c.measureText('H').width + 2;
+  c.fillStyle = col.muted; c.font = '500 11px ' + font; c.fillText('+', x, y0 + 13); x += c.measureText('+').width + 2;
+  c.fillStyle = col.g; c.font = '700 12px ' + font; c.fillText('G', x, y0 + 13);
+  c.fillStyle = col.hg; c.textAlign = 'right'; c.fillText('HG', W - 1, yP + 13);
+}
+
 function draw(){
   raf = 0;
+  drawProfile();
   var W = cw.clientWidth;
   if (!W) return;
   var dpr = Math.min(window.devicePixelRatio || 1, 3);
@@ -553,16 +619,19 @@ function coalCentre(){
 
 // The rate scale follows the system: 3.5 decades either side of coalescence, so the left end is
 // slow exchange, the middle coalescence and the right end fast exchange, whatever K is.
-var HALF = 3.5, DIFFUSION = 10, kLo = null;
+// The slider cannot go past ΔG‡ = 0, i.e. k = kB·T/h (log k = GA/GB): the track ends there.
+var HALF = 3.5, LOGKMAX = GA / GB, kLo = null;
 function setRateScale(){
   var c = Math.round(coalCentre() * 100) / 100, lo = c - HALF, hi = c + HALF;
-  S.logk = lo + (hi - lo) * S.pos;
+  var top = Math.min(hi, LOGKMAX), posMax = Math.max(0, Math.min(1, (LOGKMAX - lo) / (hi - lo)));
+  if (S.pos > posMax){ S.pos = posMax; $('rate').value = posMax; }
+  S.logk = Math.min(LOGKMAX, lo + (hi - lo) * S.pos);
   if (lo === kLo) return;
   kLo = lo;
-  function fast(v){ return v > DIFFUSION + 1e-9; }
+  $('rate').parentNode.querySelector('.track').style.right = 'calc((100% - 30px) * ' + (1 - posMax).toFixed(4) + ')';
   buildScale('rate', lo, hi,
-    unitTicks(lo, hi, function(v){ return GA - GB * v; }, function(g){ return (GA - g) / GB; }, fast),
-    decadeTicks(lo, hi, function(e){ return '10<sup>' + String(e).replace('-', '−') + '</sup>'; }, fast));
+    unitTicks(lo, top, function(v){ return GA - GB * v; }, function(g){ return (GA - g) / GB; }),
+    decadeTicks(lo, top, function(e){ return '10<sup>' + String(e).replace('-', '−') + '</sup>'; }));
 }
 
 function refresh(){
@@ -611,6 +680,7 @@ $('zOut').addEventListener('click', function(){ if (S.zoom > 0) S.zoom--; refres
 var lastW = 0;
 if (window.ResizeObserver){
   new ResizeObserver(function(){ if (cw.clientWidth !== lastW){ lastW = cw.clientWidth; schedule(); } }).observe(cw);
+  new ResizeObserver(schedule).observe(epw);
 }
 window.addEventListener('resize', schedule);
 if (window.matchMedia){
