@@ -35,10 +35,11 @@ body{
 .wrap{max-width:620px; margin:0 auto; display:grid; gap:12px}
 .h{color:var(--h)} .g{color:var(--g)} .hg{color:var(--hg)}
 
-h1{margin:0; font-size:1.15rem; font-weight:650; letter-spacing:-.005em}
+h1{margin:0; font-size:1.15rem; font-weight:650; letter-spacing:-.005em; line-height:1.1}
+@media (max-width:480px){ h1{font-size:.95rem} h1 span{display:block} }
 .mhz{display:flex; align-items:center; gap:5px; font-size:.85rem; color:var(--muted); white-space:nowrap}
-.mhz input[type=number]{width:3.7em; padding:3px 2px}
-header{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 12px}
+.mhz input[type=number]{width:3.4em; padding:3px 2px}
+header{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 8px}
 .eq{margin:0; font-size:1.25rem; font-weight:700; letter-spacing:.03em; white-space:nowrap; color:var(--fg)}
 .eq .arrows{display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; line-height:.75; font-weight:400; color:var(--muted); margin:0 .12em; padding-bottom:.35em}
 .eq .arrows i{font:italic 600 .55em/1 Georgia,"Times New Roman",serif; color:var(--fg)}
@@ -77,14 +78,14 @@ td .seg button{flex:1; min-width:0}
 #titH[aria-pressed="true"]{background:var(--h)}
 #titG[aria-pressed="true"]{background:var(--g)}
 
-.plot-top{display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.85rem; color:var(--muted); margin-bottom:2px}
-.zoom{display:flex; align-items:center; gap:6px}
+#cw{position:relative}
+.zoom{position:absolute; right:0; bottom:0; display:flex; align-items:center; gap:3px}
 .zoom button{
-  width:32px; height:32px; border-radius:50%; border:1px solid var(--line); cursor:pointer;
+  width:28px; height:28px; border-radius:50%; border:1px solid var(--line); cursor:pointer;
   background:var(--field); color:var(--fg); font:inherit; font-size:1.1rem; line-height:1; padding:0;
 }
 .zoom button:disabled{opacity:.35; cursor:default}
-.zoom output{min-width:2.6em; text-align:center; font-variant-numeric:tabular-nums; color:var(--fg)}
+.zoom output{min-width:2.7em; text-align:center; font-size:.82rem; font-variant-numeric:tabular-nums; color:var(--fg)}
 canvas{display:block; width:100%; touch-action:pan-y}
 
 .rate{margin-top:6px; padding-top:8px; border-top:1px solid var(--line)}
@@ -124,8 +125,9 @@ input[type=range]::-moz-range-thumb{
 
 <main class="wrap">
   <header>
-    <h1>NMR exchange simulator</h1>
-    <label class="mhz" for="mhz"><input type="number" id="mhz" inputmode="decimal" step="100" value="500" aria-label="Spectrometer frequency in MHz"> MHz</label>
+    <h1>NMR exchange <span>simulator</span></h1>
+    <p class="eq"><span class="h">H</span> + <span class="g">G</span> <span class="arrows"><i>k</i>⇌</span> <span class="hg">HG</span></p>
+    <label class="mhz" for="mhz"><input type="number" id="mhz" inputmode="decimal" step="100" value="600" aria-label="Spectrometer frequency in MHz"> MHz</label>
   </header>
 
   <section class="card" aria-label="Host and guest">
@@ -164,16 +166,14 @@ input[type=range]::-moz-range-thumb{
   </section>
 
   <section class="card" aria-label="Spectra">
-    <div class="plot-top">
-      <p class="eq"><span class="h">H</span> + <span class="g">G</span> <span class="arrows"><i>k</i>⇌</span> <span class="hg">HG</span></p>
-      <div class="zoom">
-        <span>Height</span>
+    <div id="cw">
+      <canvas id="cv" role="img" aria-label="Stacked simulated NMR spectra of the titration"></canvas>
+      <div class="zoom" role="group" aria-label="Peak height">
         <button type="button" id="zOut" aria-label="Lower the peaks">−</button>
         <output id="zVal">×1</output>
         <button type="button" id="zIn" aria-label="Raise the peaks">+</button>
       </div>
     </div>
-    <div id="cw"><canvas id="cv" role="img" aria-label="Stacked simulated NMR spectra of the titration"></canvas></div>
     <div class="rate">
       <div class="readout"><output id="kOut" for="rate"></output><output id="gOut" for="rate"></output></div>
       <div class="scale">
@@ -224,7 +224,7 @@ var ZOOMS = [1, 4, 16, 64, 256];
 var $ = function(id){ return document.getElementById(id); };
 var cv = $('cv'), cw = $('cw'), ctx = cv.getContext('2d');
 
-var S = { titrant:'H', zoom:0, c0H:1, c0G:1, dHf:8, dHb:6, dGf:7, dGb:5.7, mhz:500, logK:4, maxEq:1.2, stepEq:0.2,
+var S = { titrant:'H', zoom:0, c0H:1, c0G:1, dHf:8, dHb:6, dGf:7, dGb:5.7, mhz:600, logK:4, maxEq:1.2, stepEq:0.2,
           pos:0, logk:3.5 };   // pos: rate slider, 0 = slow, 0.5 = coalescence, 1 = fast; logk follows from it
 var LIM = { c0H:[0.001,1000], c0G:[0.001,1000], dHf:[-20,30], dHb:[-20,30], dGf:[-20,30], dGb:[-20,30],
             logK:[1,8], maxEq:[0.1,20], stepEq:[0.01,20], mhz:[10,2000] };
@@ -272,7 +272,7 @@ function draw(){
   var dpr = Math.min(window.devicePixelRatio || 1, 3);
   var eqs = eqList(), n = eqs.length;
   var rowH = Math.max(20, Math.min(50, Math.round(290 / n)));
-  var padL = 34, padR = 10, topH = 42, axH = 38;
+  var padL = 34, padR = 10, topH = 42, axH = 47;
   var Hpx = topH + n * rowH + axH;
   var cwid = Math.round(W * dpr), chei = Math.round(Hpx * dpr);
   if (cv.width !== cwid || cv.height !== chei){ cv.width = cwid; cv.height = chei; cv.style.height = Hpx + 'px'; }
@@ -440,9 +440,9 @@ function draw(){
   for (var t = Math.ceil(lo / ts - 1e-9) * ts; t <= hi + 1e-9; t += ts){
     var xt = Math.round(X(t)) + 0.5;
     ctx.beginPath(); ctx.moveTo(xt, yBot + 1); ctx.lineTo(xt, yBot + 6); ctx.stroke();
-    ctx.fillText(ts < 1 ? t.toFixed(1) : String(Math.round(t)), xt, yBot + 19);
+    ctx.fillText(ts < 1 ? t.toFixed(1) : String(Math.round(t)), xt, yBot + 17);
   }
-  ctx.fillText('δ (ppm)', padL + plotW / 2, yBot + 34);
+  ctx.fillText('δ (ppm)', padL + plotW / 2, yBot + 37);
 }
 
 /* ---------- controls ---------- */
