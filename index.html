@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Slow vs Fast Exchange</title>
+<title>NMR Exchange Simulator</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: one narrow column. The system (equation, K, table) on top, then the stacked
@@ -35,9 +35,11 @@ body{
 .wrap{max-width:620px; margin:0 auto; display:grid; gap:12px}
 .h{color:var(--h)} .g{color:var(--g)} .hg{color:var(--hg)}
 
-h1{margin:0; font-size:1.05rem; font-weight:600; color:var(--muted); letter-spacing:.01em}
+h1{margin:0; font-size:1.15rem; font-weight:650; letter-spacing:-.005em}
+.mhz{display:flex; align-items:center; gap:5px; font-size:.85rem; color:var(--muted); white-space:nowrap}
+.mhz input[type=number]{width:3.7em; padding:3px 2px}
 header{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0 12px}
-.eq{margin:0; font-size:1.4rem; font-weight:700; letter-spacing:.03em; white-space:nowrap}
+.eq{margin:0; font-size:1.25rem; font-weight:700; letter-spacing:.03em; white-space:nowrap; color:var(--fg)}
 .eq .arrows{display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; line-height:.75; font-weight:400; color:var(--muted); margin:0 .12em; padding-bottom:.35em}
 .eq .arrows i{font:italic 600 .55em/1 Georgia,"Times New Roman",serif; color:var(--fg)}
 
@@ -101,7 +103,9 @@ canvas{display:block; width:100%; touch-action:pan-y}
 .ticklabels span.off{opacity:.45}
 .slider{position:relative}
 .ticks{position:absolute; top:0; bottom:0; left:15px; right:15px; pointer-events:none}
-.ticks i{position:absolute; top:2px; bottom:2px; width:1px; margin-left:-.5px; background:var(--muted); opacity:.65}
+.ticks i{position:absolute; width:1px; height:13px; margin-left:-.5px; background:var(--muted); opacity:.65}
+.ticks i.t{top:1px}
+.ticks i.b{bottom:1px}
 .slider input[type=range]{position:relative; display:block; height:36px}
 input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:40px; margin:0; background:transparent; cursor:pointer}
 input[type=range]::-webkit-slider-runnable-track{height:6px; border-radius:3px; background:var(--line)}
@@ -120,8 +124,8 @@ input[type=range]::-moz-range-thumb{
 
 <main class="wrap">
   <header>
-    <h1>Slow vs fast exchange</h1>
-    <p class="eq"><span class="h">H</span> + <span class="g">G</span> <span class="arrows"><i>k</i>⇌</span> <span class="hg">HG</span></p>
+    <h1>NMR exchange simulator</h1>
+    <label class="mhz" for="mhz"><input type="number" id="mhz" inputmode="decimal" step="100" value="500" aria-label="Spectrometer frequency in MHz"> MHz</label>
   </header>
 
   <section class="card" aria-label="Host and guest">
@@ -161,7 +165,7 @@ input[type=range]::-moz-range-thumb{
 
   <section class="card" aria-label="Spectra">
     <div class="plot-top">
-      <span id="eqCap">equiv of H ↑</span>
+      <p class="eq"><span class="h">H</span> + <span class="g">G</span> <span class="arrows"><i>k</i>⇌</span> <span class="hg">HG</span></p>
       <div class="zoom">
         <span>Height</span>
         <button type="button" id="zOut" aria-label="Lower the peaks">−</button>
@@ -205,14 +209,13 @@ input[type=range]::-moz-range-thumb{
   <p class="notes"><i>k</i> is the rate constant of the forward reaction, H + G → HG; the reverse rate constant is <i>k</i> / <i>K</i>.
   Its scale moves with <i>K</i> so that the middle of the slider is always coalescence; faded values are faster than diffusion (about 10<sup>10</sup> M<sup>−1</sup> s<sup>−1</sup>).
   Δ<i>G</i><sup>‡</sup> is its free energy of activation from the Eyring equation, and Δ<i>G</i>° = −<i>RT</i> ln <i>K</i>, both at 25 °C (1 M standard state).
-  Spectra are simulated at 500 MHz, one singlet per species, 3 Hz linewidth.
+  Each species gives one singlet with a 3 Hz linewidth.
   The dot above a signal tells whose it is, blue for H and red for G; the colour of the line follows its position, from free (blue or red) to bound (violet).</p>
 </main>
 
 <script>
 (function(){
 'use strict';
-var MHZ = 500;                 // spectrometer frequency
 var LW  = 3;                   // natural linewidth (FWHM, Hz)
 var R2  = Math.PI * LW;        // transverse relaxation rate (s^-1)
 var TAU = 2 * Math.PI;
@@ -221,10 +224,10 @@ var ZOOMS = [1, 4, 16, 64, 256];
 var $ = function(id){ return document.getElementById(id); };
 var cv = $('cv'), cw = $('cw'), ctx = cv.getContext('2d');
 
-var S = { titrant:'H', zoom:0, c0H:1, c0G:1, dHf:8, dHb:6, dGf:7, dGb:5.7, logK:4, maxEq:1.2, stepEq:0.2,
+var S = { titrant:'H', zoom:0, c0H:1, c0G:1, dHf:8, dHb:6, dGf:7, dGb:5.7, mhz:500, logK:4, maxEq:1.2, stepEq:0.2,
           pos:0, logk:3.5 };   // pos: rate slider, 0 = slow, 0.5 = coalescence, 1 = fast; logk follows from it
 var LIM = { c0H:[0.001,1000], c0G:[0.001,1000], dHf:[-20,30], dHb:[-20,30], dGf:[-20,30], dGb:[-20,30],
-            logK:[1,8], maxEq:[0.1,20], stepEq:[0.01,20] };
+            logK:[1,8], maxEq:[0.1,20], stepEq:[0.01,20], mhz:[10,2000] };
 
 /* ---------- chemistry ---------- */
 
@@ -305,12 +308,12 @@ function draw(){
 
   // spectra
   var nCols = Math.max(2, Math.round(plotW * dpr));
-  var hzCol = (hi - lo) * MHZ / nCols;
+  var hzCol = (hi - lo) * S.mhz / nCols;
   var nsub = Math.max(1, Math.min(12, Math.ceil(hzCol / (LW / 6))));
-  var nuHi = hi * MHZ, px = plotW / nCols;
+  var nuHi = hi * S.mhz, px = plotW / nCols;
 
   function trace(conc, pb, kfb, kbf, dF, dB){
-    var out = new Float32Array(nCols), nuF = dF * MHZ, nuB = dB * MHZ, j, s, m, v;
+    var out = new Float32Array(nCols), nuF = dF * S.mhz, nuB = dB * S.mhz, j, s, m, v;
     for (j = 0; j < nCols; j++){
       m = 0;
       for (s = 0; s < nsub; s++){
@@ -360,7 +363,7 @@ function draw(){
   var tH = S.titrant === 'H';
   var cA = (tH ? S.c0G : S.c0H) * 1e-3;                       // analyte, M
   var ref = Math.max(1, eqs[n - 1]) * cA * 1e3 / R2;          // tallest sharp line possible
-  var scale = 0.76 * rowH * ZOOMS[S.zoom] / ref;              // leaves room for the dot above the tallest line
+  var scale = 0.70 * rowH * ZOOMS[S.zoom] / ref;              // leaves room for the dot above the tallest line
 
   // tops of the signals in one trace (at most two for a two-site exchange)
   function tops(tr){
@@ -395,16 +398,23 @@ function draw(){
     }
     // a dot above each signal says whose it is: blue for H, red for G
     dots.forEach(function(d, n){
-      var cy = Math.max(base - d.y - 5.5, base - rowH + 4), m;
-      for (m = 0; m < n; m++) if (Math.abs(dots[m].x - d.x) < 6 && Math.abs(dots[m].cy - cy) < 6) cy = dots[m].cy - 6.5;
+      var cy = Math.max(base - d.y - 7, base - rowH + 5), m;
+      for (m = 0; m < n; m++) if (Math.abs(dots[m].x - d.x) < 8.5 && Math.abs(dots[m].cy - cy) < 8.5) cy = dots[m].cy - 9;
       d.cy = cy;
-      ctx.beginPath(); ctx.arc(d.x, cy, 2.7, 0, TAU);
+      ctx.beginPath(); ctx.arc(d.x, cy, 4, 0, TAU);
       ctx.fillStyle = d.c; ctx.fill();
       ctx.lineWidth = 1; ctx.strokeStyle = col.card; ctx.stroke();
     });
     ctx.fillStyle = col.muted; ctx.textAlign = 'right';
     ctx.fillText(trim(e), padL - 7, base + 4);
   });
+
+  // what the numbers on the left are
+  ctx.textAlign = 'left'; ctx.font = '600 10px ' + font; ctx.fillStyle = col.muted;
+  ctx.fillText('equiv', 1, 13);
+  ctx.fillText('of', 1, 26);
+  ctx.font = '700 11px ' + font; ctx.fillStyle = tH ? col.h : col.g;
+  ctx.fillText(S.titrant, 13, 26);
 
   // peak labels
   marks.forEach(function(m){
@@ -453,27 +463,41 @@ function eyring(k){ return RT * Math.log(1.380649e-23 * TEMP / (6.62607015e-34 *
 function dG0(logK){ return -RT * Math.LN10 * logK; }
 function signed(x){ return x.toFixed(1).replace('-', '−'); }
 
-// one tick per decade on a slider running from lo to hi, with a label above and one below
-function buildScale(id, lo, hi, above, below, dim){
-  var box = $(id).parentNode, top = '', bot = '', tk = '', e, f, cls;
-  for (e = Math.ceil(lo - 1e-9); e <= hi + 1e-9; e++){
-    f = ((e - lo) / (hi - lo) * 100).toFixed(2);
-    cls = dim && dim(e) ? ' class="off"' : '';
-    top += '<span' + cls + ' style="left:' + f + '%">' + above(e) + '</span>';
-    bot += '<span' + cls + ' style="left:' + f + '%">' + below(e) + '</span>';
-    tk  += '<i style="left:' + f + '%"></i>';
+// ΔG‡ = GA − GB·log k (Eyring) and ΔG° = −GB·log K, in kcal/mol at 25 °C
+var GA = RT * Math.log(1.380649e-23 * TEMP / 6.62607015e-34), GB = RT * Math.LN10;
+
+// Ticks for a slider running from lo to hi (log10 units). Above the track: whole kcal/mol;
+// below: whole decades. Each list holds {v: position in log units, t: label, off: faded}.
+function unitTicks(lo, hi, gOf, vOf, off){
+  var g1 = gOf(lo), g2 = gOf(hi), out = [], g;
+  for (g = Math.ceil(Math.min(g1, g2) - 1e-9); g <= Math.max(g1, g2) + 1e-9; g++){
+    out.push({ v: vOf(g), t: String(g).replace('-', '−'), off: !!(off && off(vOf(g))) });
   }
-  box.previousElementSibling.innerHTML = top;
-  box.nextElementSibling.innerHTML = bot;
+  return out;
+}
+function decadeTicks(lo, hi, label, off){
+  var out = [], e;
+  for (e = Math.ceil(lo - 1e-9); e <= hi + 1e-9; e++) out.push({ v: e, t: label(e), off: !!(off && off(e)) });
+  return out;
+}
+function buildScale(id, lo, hi, top, bot){
+  var box = $(id).parentNode, a = '', b = '', tk = '';
+  function at(q){ return ' style="left:' + ((q.v - lo) / (hi - lo) * 100).toFixed(2) + '%"'; }
+  top.forEach(function(q){ a += '<span' + (q.off ? ' class="off"' : '') + at(q) + '>' + q.t + '</span>'; tk += '<i class="t"' + at(q) + '></i>'; });
+  bot.forEach(function(q){ b += '<span' + (q.off ? ' class="off"' : '') + at(q) + '>' + q.t + '</span>'; tk += '<i class="b"' + at(q) + '></i>'; });
+  box.previousElementSibling.innerHTML = a;
+  box.nextElementSibling.innerHTML = b;
   box.querySelector('.ticks').innerHTML = tk;
 }
-buildScale('logK', 1, 8, function(e){ return signed(dG0(e)); }, function(e){ return String(e); });
+buildScale('logK', 1, 8,
+  unitTicks(1, 8, function(v){ return -GB * v; }, function(g){ return -g / GB; }),
+  decadeTicks(1, 8, function(e){ return String(e); }));
 
 // log10 of the forward rate constant at which the signals coalesce, averaged over the titration:
 // exchange rate k([partner] + 1/K) = sqrt(2)·π·Δν, each signal weighted by p_free · p_bound
 function coalCentre(){
   var K = Math.pow(10, S.logK), tH = S.titrant === 'H', cA = (tH ? S.c0G : S.c0H) * 1e-3;
-  var dnH = Math.abs(S.dHf - S.dHb) * MHZ, dnG = Math.abs(S.dGf - S.dGb) * MHZ, sum = 0, sw = 0;
+  var dnH = Math.abs(S.dHf - S.dHb) * S.mhz, dnG = Math.abs(S.dGf - S.dGb) * S.mhz, sum = 0, sw = 0;
   eqList().forEach(function(e){
     if (e <= 0) return;
     var cT = e * cA, H0 = tH ? cT : cA, G0 = tH ? cA : cT, HG = bound(H0, G0, K);
@@ -492,10 +516,10 @@ function setRateScale(){
   S.logk = lo + (hi - lo) * S.pos;
   if (lo === kLo) return;
   kLo = lo;
+  function fast(v){ return v > DIFFUSION + 1e-9; }
   buildScale('rate', lo, hi,
-    function(e){ return signed(eyring(Math.pow(10, e))); },
-    function(e){ return '10<sup>' + String(e).replace('-', '−') + '</sup>'; },
-    function(e){ return e > DIFFUSION; });
+    unitTicks(lo, hi, function(v){ return GA - GB * v; }, function(g){ return (GA - g) / GB; }, fast),
+    decadeTicks(lo, hi, function(e){ return '10<sup>' + String(e).replace('-', '−') + '</sup>'; }, fast));
 }
 
 function refresh(){
@@ -504,7 +528,6 @@ function refresh(){
   $('c0G').hidden = !tH; $('tagG').hidden = tH;
   $('titH').setAttribute('aria-pressed', String(tH));
   $('titG').setAttribute('aria-pressed', String(!tH));
-  $('eqCap').innerHTML = 'equiv of <b class="' + (tH ? 'h' : 'g') + '">' + S.titrant + '</b> ↑';
   setRateScale();
   var kf = Math.pow(10, S.logk);
   $('kOut').innerHTML = '<i>k</i> = ' + fmtK(kf) + ' M<sup>−1</sup> s<sup>−1</sup>';
